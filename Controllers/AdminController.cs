@@ -4,7 +4,11 @@ using Microsoft.AspNetCore.Mvc;
 
 namespace VeterinerKlinigi.Controllers
 {
+
     [Authorize(Roles = "Admin")]
+    [ResponseCache(
+        NoStore = true,
+        Location = ResponseCacheLocation.None)]
     public class AdminController : Controller
     {
         public IActionResult Index()
@@ -12,4 +16,5 @@ namespace VeterinerKlinigi.Controllers
             return View();
         }
     }
+
 }
