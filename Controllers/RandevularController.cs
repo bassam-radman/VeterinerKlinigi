@@ -5,18 +5,24 @@ using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
 using VeterinerKlinigi.Models;
-
+using VeterinerKlinigi.Services;
 namespace VeterinerKlinigi.Controllers
 {
     [Authorize(Roles = "Admin")]
     public class RandevularController : Controller
     {
-        private readonly ApplicationDbContext _db;
 
-        public RandevularController(ApplicationDbContext db)
+        private readonly ApplicationDbContext _db;
+        private readonly RandevuService _randevuService;
+
+        public RandevularController(
+            ApplicationDbContext db,
+            RandevuService randevuService)
         {
             _db = db;
+            _randevuService = randevuService;
         }
+
 
         private async Task SecenekleriYukle()
         {
@@ -121,23 +127,11 @@ namespace VeterinerKlinigi.Controllers
                         "Bu hizmet seçilen veterinere atanmamış.");
                 }
 
-                var baslangic = model.RandevuTarihi.TimeOfDay;
-                var bitis = baslangic.Add(
-                    TimeSpan.FromMinutes(hizmet.SureDakika));
-
-                // SQLite TimeSpan karsilastirmalarini
-                // bellekte yapalim.
-                var calismaSaatleri = await _db.VeterinerMusaitlikler
-                    .AsNoTracking()
-                    .Where(m =>
-                        m.VeterinerId == model.VeterinerId &&
-                        m.Gun == model.RandevuTarihi.DayOfWeek &&
-                        m.AktifMi)
-                    .ToListAsync();
-
-                bool uygunSaat = calismaSaatleri.Any(m =>
-                    baslangic >= m.BaslangicSaati &&
-                    bitis <= m.BitisSaati);
+                bool uygunSaat = await _randevuService
+                    .CalismaSaatineUyuyorMuAsync(
+                        model.VeterinerId,
+                        model.HizmetId,
+                        model.RandevuTarihi);
 
                 if (!uygunSaat)
                 {
@@ -146,27 +140,12 @@ namespace VeterinerKlinigi.Controllers
                         "Randevu veterinerin çalışma saatlerine uymuyor.");
                 }
 
-                var gunBaslangici = model.RandevuTarihi.Date;
-                var gunBitisi = gunBaslangici.AddDays(1);
-
-                var mevcutRandevular = await _db.Randevular
-                    .AsNoTracking()
-                    .Where(r =>
-                        (r.VeterinerId == model.VeterinerId ||
-                         r.EvcilHayvanId == model.EvcilHayvanId) &&
-                        r.RandevuTarihi >= gunBaslangici &&
-                        r.RandevuTarihi < gunBitisi &&
-                        r.Durum != RandevuDurumu.Reddedildi &&
-                        r.Durum != RandevuDurumu.IptalEdildi)
-                    .ToListAsync();
-
-                var yeniBitis = model.RandevuTarihi
-                    .AddMinutes(hizmet.SureDakika);
-
-                bool cakismaVar = mevcutRandevular.Any(r =>
-                    model.RandevuTarihi <
-                        r.RandevuTarihi.AddMinutes(r.SureDakika) &&
-                    yeniBitis > r.RandevuTarihi);
+                bool cakismaVar = await _randevuService
+                    .CakismaVarMiAsync(
+                        model.VeterinerId,
+                        model.EvcilHayvanId,
+                        model.RandevuTarihi,
+                        hizmet.SureDakika);
 
                 if (cakismaVar)
                 {
@@ -174,6 +153,7 @@ namespace VeterinerKlinigi.Controllers
                         nameof(model.RandevuTarihi),
                         "Bu saatte veterinerin veya hayvanın başka randevusu var.");
                 }
+
             }
 
             if (!ModelState.IsValid)
@@ -255,5 +235,186 @@ namespace VeterinerKlinigi.Controllers
 
             return RedirectToAction(nameof(Index));
         }
+
+        [HttpGet]
+        public async Task<IActionResult> Edit(int id)
+        {
+            var randevu = await _db.Randevular
+                .AsNoTracking()
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (randevu == null)
+                return NotFound();
+
+            if (randevu.Durum != RandevuDurumu.Bekliyor &&
+                randevu.Durum != RandevuDurumu.Onaylandi)
+            {
+                TempData["HataMesaji"] =
+                    "Bu durumdaki randevu düzenlenemez.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            await SecenekleriYukle();
+
+            ViewBag.RandevuId = randevu.Id;
+
+            var model = new RandevuOlusturModel
+            {
+                EvcilHayvanId = randevu.EvcilHayvanId,
+                VeterinerId = randevu.VeterinerId,
+                HizmetId = randevu.HizmetId,
+                RandevuTarihi = randevu.RandevuTarihi,
+                Aciklama = randevu.Aciklama
+            };
+
+            return View(model);
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> Edit(
+            int id, RandevuOlusturModel model)
+        {
+            var randevu = await _db.Randevular
+                .FirstOrDefaultAsync(r => r.Id == id);
+
+            if (randevu == null)
+                return NotFound();
+
+            if (randevu.Durum != RandevuDurumu.Bekliyor &&
+                randevu.Durum != RandevuDurumu.Onaylandi)
+            {
+                TempData["HataMesaji"] =
+                    "Bu durumdaki randevu düzenlenemez.";
+
+                return RedirectToAction(nameof(Index));
+            }
+
+            ViewBag.RandevuId = id;
+
+            if (model.RandevuTarihi <= DateTime.Now)
+            {
+                ModelState.AddModelError(
+                    nameof(model.RandevuTarihi),
+                    "Randevu tarihi gelecekte olmalıdır.");
+            }
+
+            bool hayvanVar = await _db.EvcilHayvanlar
+                .AnyAsync(h =>
+                    h.Id == model.EvcilHayvanId &&
+                    h.AktifMi);
+
+            bool veterinerVar = await _db.Veterinerler
+                .AnyAsync(v =>
+                    v.Id == model.VeterinerId &&
+                    v.AktifMi);
+
+            var hizmet = await _db.Hizmetler
+                .FirstOrDefaultAsync(h =>
+                    h.Id == model.HizmetId &&
+                    h.AktifMi);
+
+            if (!hayvanVar)
+            {
+                ModelState.AddModelError(
+                    nameof(model.EvcilHayvanId),
+                    "Geçerli bir hayvan seçiniz.");
+            }
+
+            if (!veterinerVar)
+            {
+                ModelState.AddModelError(
+                    nameof(model.VeterinerId),
+                    "Geçerli bir veteriner seçiniz.");
+            }
+
+            if (hizmet == null)
+            {
+                ModelState.AddModelError(
+                    nameof(model.HizmetId),
+                    "Geçerli bir hizmet seçiniz.");
+            }
+
+            if (hayvanVar && veterinerVar && hizmet != null)
+            {
+                bool hizmetYetkisi = await _db.VeterinerHizmetler
+                    .AnyAsync(vh =>
+                        vh.VeterinerId == model.VeterinerId &&
+                        vh.HizmetId == model.HizmetId);
+
+                if (!hizmetYetkisi)
+                {
+                    ModelState.AddModelError(
+                        nameof(model.HizmetId),
+                        "Bu hizmet seçilen veterinere atanmamış.");
+                }
+
+                bool uygunSaat = await _randevuService
+                    .CalismaSaatineUyuyorMuAsync(
+                        model.VeterinerId,
+                        model.HizmetId,
+                        model.RandevuTarihi);
+
+                if (!uygunSaat)
+                {
+                    ModelState.AddModelError(
+                        nameof(model.RandevuTarihi),
+                        "Randevu veterinerin çalışma saatlerine uymuyor.");
+                }
+
+                bool cakismaVar = await _randevuService
+                    .CakismaVarMiAsync(
+                        model.VeterinerId,
+                        model.EvcilHayvanId,
+                        model.RandevuTarihi,
+                        hizmet.SureDakika,
+                        id);
+
+                if (cakismaVar)
+                {
+                    ModelState.AddModelError(
+                        nameof(model.RandevuTarihi),
+                        "Bu saatte veterinerin veya hayvanın başka randevusu var.");
+                }
+            }
+
+            if (!ModelState.IsValid)
+            {
+                await SecenekleriYukle();
+                return View(model);
+            }
+
+            bool bilgilerDegisti =
+                randevu.EvcilHayvanId != model.EvcilHayvanId ||
+                randevu.VeterinerId != model.VeterinerId ||
+                randevu.HizmetId != model.HizmetId ||
+                randevu.RandevuTarihi != model.RandevuTarihi;
+
+            randevu.EvcilHayvanId = model.EvcilHayvanId;
+            randevu.VeterinerId = model.VeterinerId;
+            randevu.HizmetId = model.HizmetId;
+            randevu.RandevuTarihi = model.RandevuTarihi;
+            randevu.SureDakika = hizmet!.SureDakika;
+            randevu.Ucret = hizmet.Ucret;
+            randevu.Aciklama = model.Aciklama;
+
+            // Onaylanmis randevunun temel bilgileri
+            // degisirse yeniden onay gereksin.
+            if (bilgilerDegisti &&
+                randevu.Durum == RandevuDurumu.Onaylandi)
+            {
+                randevu.Durum = RandevuDurumu.Bekliyor;
+            }
+
+            await _db.SaveChangesAsync();
+
+            TempData["BasariMesaji"] =
+                "Randevu başarıyla güncellendi.";
+
+            return RedirectToAction(nameof(Index));
+        }
+
+
     }
 }

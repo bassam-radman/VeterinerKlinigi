@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
+using VeterinerKlinigi.Services;
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 
@@ -42,6 +43,9 @@ builder.Services.ConfigureApplicationCookie(options =>
 
 
 builder.Services.AddControllersWithViews();
+
+builder.Services.AddScoped<RandevuService>();
+
 
 var app = builder.Build();
 
