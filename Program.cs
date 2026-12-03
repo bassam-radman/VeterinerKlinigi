@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
 using VeterinerKlinigi.Services;
+using ModelContextProtocol.AspNetCore;
 using System.Globalization;
 using Microsoft.AspNetCore.Localization;
 
@@ -49,6 +50,17 @@ builder.Services.AddScoped<RandevuService>();
 builder.Services.AddScoped<AsiTakvimiService>();
 
 
+builder.Services.AddMcpServer()
+
+.WithHttpTransport(options =>
+{
+    options.SessionMode =
+        HttpServerSessionMode.Stateless;
+})
+
+    .AddAuthorizationFilters()
+    .WithToolsFromAssembly();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
@@ -65,8 +77,37 @@ else
 
 app.UseHttpsRedirection();
 app.UseRouting();
+app.Use(async (context, next) =>
+{
+    if (context.Request.Path.StartsWithSegments("/mcp"))
+    {
+        string origin =
+            context.Request.Headers.Origin.ToString();
 
+        // Tarayicidan gelen Origin degerini kontrol et.
+        if (!string.IsNullOrWhiteSpace(origin) &&
+            !string.Equals(
+                origin,
+                "http://localhost:5300",
+                StringComparison.OrdinalIgnoreCase))
+        {
+            context.Response.StatusCode =
+                StatusCodes.Status403Forbidden;
+
+            await context.Response.WriteAsync(
+                "MCP: Bu kaynaktan erisim yasak.");
+
+            return;
+        }
+    }
+
+    await next();
+});
+app.UseAuthentication();
 app.UseAuthorization();
+
+
+
 
 app.MapStaticAssets();
 
@@ -77,6 +118,8 @@ app.MapControllerRoute(
 
     .WithStaticAssets();
 app.MapControllers();
+app.MapMcp("/mcp").RequireAuthorization();
+
 
 app.MapRazorPages()
    .WithStaticAssets();
