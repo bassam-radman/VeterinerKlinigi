@@ -185,5 +185,122 @@ namespace VeterinerKlinigi.Services
                 .ToList();
         }
 
+        public async Task<(int? RandevuId, string? Hata)>
+            RandevuOlusturAsync(
+                RandevuOlusturDto model,
+                string kullaniciId)
+        {
+            // 1. Kullanici kontrolu
+            if (string.IsNullOrWhiteSpace(kullaniciId))
+                return (null, "Kullanıcı oturumu bulunamadı.");
+
+            if (model.EvcilHayvanId <= 0 ||
+                model.VeterinerId <= 0 ||
+                model.HizmetId <= 0)
+            {
+                return (null, "Geçersiz randevu bilgileri.");
+            }
+
+            // 2. Tarih kontrolu
+            if (model.RandevuTarihi <= DateTime.Now)
+                return (null, "Randevu tarihi gelecekte olmalıdır.");
+
+            // 3. Hayvan sahipligi kontrolu
+            bool hayvanSahibiMi = await _db.EvcilHayvanlar
+                .AsNoTracking()
+                .AnyAsync(h =>
+                    h.Id == model.EvcilHayvanId &&
+                    h.SahipId == kullaniciId &&
+                    h.AktifMi);
+
+            if (!hayvanSahibiMi)
+            {
+                return (null,
+                    "Evcil hayvan bulunamadı veya size ait değil.");
+            }
+
+            // 4. Veteriner kontrolu
+            bool veterinerVar = await _db.Veterinerler
+                .AsNoTracking()
+                .AnyAsync(v =>
+                    v.Id == model.VeterinerId &&
+                    v.AktifMi);
+
+            if (!veterinerVar)
+                return (null, "Veteriner bulunamadı.");
+
+            // 5. Hizmet kontrolu
+            var hizmet = await _db.Hizmetler
+                .AsNoTracking()
+                .FirstOrDefaultAsync(h =>
+                    h.Id == model.HizmetId &&
+                    h.AktifMi);
+
+            if (hizmet == null ||
+                hizmet.SureDakika <= 0 ||
+                hizmet.SureDakika > 480)
+            {
+                return (null, "Geçerli bir hizmet bulunamadı.");
+            }
+
+            // 6. Veteriner bu hizmeti verebiliyor mu?
+            bool hizmetYetkisi = await _db.VeterinerHizmetler
+                .AsNoTracking()
+                .AnyAsync(vh =>
+                    vh.VeterinerId == model.VeterinerId &&
+                    vh.HizmetId == model.HizmetId);
+
+            if (!hizmetYetkisi)
+            {
+                return (null,
+                    "Seçilen veteriner bu hizmeti vermiyor.");
+            }
+
+            // 7. Calisma saati kontrolu
+            bool uygunSaat = await CalismaSaatineUyuyorMuAsync(
+                model.VeterinerId,
+                model.HizmetId,
+                model.RandevuTarihi);
+
+            if (!uygunSaat)
+            {
+                return (null,
+                    "Randevu veterinerin çalışma saatlerine uymuyor.");
+            }
+
+            // 8. Randevu cakisma kontrolu
+            bool cakismaVar = await CakismaVarMiAsync(
+                model.VeterinerId,
+                model.EvcilHayvanId,
+                model.RandevuTarihi,
+                hizmet.SureDakika);
+
+            if (cakismaVar)
+            {
+                return (null,
+                    "Bu saatte veterinerin veya hayvanın başka randevusu var.");
+            }
+
+            // 9. Randevuyu olustur
+            var randevu = new Randevu
+            {
+                EvcilHayvanId = model.EvcilHayvanId,
+                VeterinerId = model.VeterinerId,
+                HizmetId = model.HizmetId,
+                RandevuTarihi = model.RandevuTarihi,
+                SureDakika = hizmet.SureDakika,
+                Ucret = hizmet.Ucret,
+                Aciklama = model.Aciklama,
+                Durum = RandevuDurumu.Bekliyor,
+                OlusturulmaTarihi = DateTime.UtcNow
+            };
+
+            _db.Randevular.Add(randevu);
+            await _db.SaveChangesAsync();
+
+            return (randevu.Id, null);
+        }
+
+
     }
 }
