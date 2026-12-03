@@ -46,6 +46,8 @@ builder.Services.AddControllersWithViews();
 
 builder.Services.AddScoped<RandevuService>();
 
+builder.Services.AddScoped<AsiTakvimiService>();
+
 
 var app = builder.Build();
 
@@ -71,7 +73,10 @@ app.MapStaticAssets();
 app.MapControllerRoute(
     name: "default",
     pattern: "{controller=Home}/{action=Index}/{id?}")
+
+
     .WithStaticAssets();
+app.MapControllers();
 
 app.MapRazorPages()
    .WithStaticAssets();
