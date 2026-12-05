@@ -79,6 +79,37 @@
 
                             <span asp-validation-for="RandevuTarihi"
                                   class="text-danger"></span>
+                                  
+                            <div class="border rounded p-3 mb-3 bg-light">
+
+                                <h5 class="mb-3">Müsait Randevu Saatleri</h5>
+
+                                <p class="text-muted small">
+                                    Hizmet, veteriner ve tarih seçtikten sonra
+                                    uygun saatleri sorgulayabilirsiniz.
+                                </p>
+
+                                <button type="button"
+                                        id="musaitSaatleriGetir"
+                                        class="btn btn-outline-primary mb-3">
+                                    Müsait Saatleri Getir
+                                </button>
+
+                                <div id="musaitSaatMesaji"
+                                     class="small mb-2"
+                                     role="status"
+                                     aria-live="polite"></div>
+
+                                <select id="musaitSaatSecimi"
+                                        class="form-select"
+                                        disabled>
+                                    <option value="">
+                                        Önce müsait saatleri sorgulayınız
+                                    </option>
+                                </select>
+
+                            </div>
+
                         </div>
 
                         <div class="mb-3">
@@ -106,6 +137,191 @@
     </div>
 </div>
 
+
 @section Scripts {
     <partial name="_ValidationScriptsPartial" />
+
+    <script>
+        (() => {
+            const hizmetInput =
+                document.getElementById("HizmetId");
+
+            const veterinerInput =
+                document.getElementById("VeterinerId");
+
+            const tarihInput =
+                document.getElementById("RandevuTarihi");
+
+            const saatButonu =
+                document.getElementById("musaitSaatleriGetir");
+
+            const saatSecimi =
+                document.getElementById("musaitSaatSecimi");
+
+            const mesaj =
+                document.getElementById("musaitSaatMesaji");
+
+            // HTML elemanlarini ve tiplerini kontrol et.
+            if (
+                !(hizmetInput instanceof HTMLSelectElement) ||
+                !(veterinerInput instanceof HTMLSelectElement) ||
+                !(tarihInput instanceof HTMLInputElement) ||
+                !(saatButonu instanceof HTMLButtonElement) ||
+                !(saatSecimi instanceof HTMLSelectElement) ||
+                !(mesaj instanceof HTMLElement)
+            ) {
+                console.error(
+                    "Müsaitlik formunun HTML elemanları bulunamadı."
+                );
+                return;
+            }
+
+            
+            function saatleriTemizle() {
+                // Elemanlarin varligini ve tiplerini dogrula.
+                if (
+                    !(saatSecimi instanceof HTMLSelectElement) ||
+                    !(mesaj instanceof HTMLElement)
+                ) {
+                    return;
+                }
+
+                saatSecimi.replaceChildren(
+                    new Option(
+                        "Önce müsait saatleri sorgulayınız",
+                        ""
+                    )
+                );
+
+                saatSecimi.disabled = true;
+                mesaj.textContent = "";
+            }
+
+
+            // Hizmet, veteriner veya tarih degisirse
+            // eski saat listesini temizle.
+            hizmetInput.addEventListener(
+                "change", saatleriTemizle);
+
+            veterinerInput.addEventListener(
+                "change", saatleriTemizle);
+
+            tarihInput.addEventListener(
+                "change", saatleriTemizle);
+
+            saatButonu.addEventListener(
+                "click", async () => {
+
+                    saatleriTemizle();
+
+                    const hizmetId =
+                        Number(hizmetInput.value);
+
+                    const veterinerId =
+                        Number(veterinerInput.value);
+
+                    const tarih =
+                        tarihInput.value.split("T")[0];
+
+                    if (!hizmetId || !veterinerId || !tarih) {
+                        mesaj.textContent =
+                            "Hizmet, veteriner ve tarih seçiniz.";
+                        return;
+                    }
+
+                    saatButonu.disabled = true;
+                    mesaj.textContent =
+                        "Müsait saatler getiriliyor...";
+
+                    try {
+                        const url =
+                            "/api/musaitlik?hizmetId=" +
+                            encodeURIComponent(hizmetId) +
+                            "&tarih=" +
+                            encodeURIComponent(tarih);
+
+                        const response = await fetch(url, {
+                            credentials: "same-origin"
+                        });
+
+                        if (!response.ok) {
+                            mesaj.textContent =
+                                "Müsaitlik sorgulanamadı. HTTP: " +
+                                response.status;
+                            return;
+                        }
+
+                        const veri = await response.json();
+
+                        if (!Array.isArray(veri)) {
+                            mesaj.textContent =
+                                "API beklenmeyen veri döndürdü.";
+                            return;
+                        }
+
+                        saatSecimi.replaceChildren(
+                            new Option("Uygun saat seçiniz", "")
+                        );
+
+                        let uygunSaatSayisi = 0;
+
+                        for (const saat of veri) {
+
+                            if (
+                                !saat ||
+                                saat.veterinerId !== veterinerId ||
+                                typeof saat.baslangic !== "string" ||
+                                typeof saat.bitis !== "string"
+                            ) {
+                                continue;
+                            }
+
+                            const baslangic =
+                                saat.baslangic.substring(11, 16);
+
+                            const bitis =
+                                saat.bitis.substring(11, 16);
+
+                            const secenek = new Option(
+                                baslangic + " - " + bitis,
+                                saat.baslangic.substring(0, 16)
+                            );
+
+                            saatSecimi.add(secenek);
+                            uygunSaatSayisi++;
+                        }
+
+                        if (uygunSaatSayisi === 0) {
+                            mesaj.textContent =
+                                "Seçilen veteriner için uygun saat bulunamadı.";
+                            return;
+                        }
+
+                        saatSecimi.disabled = false;
+
+                        mesaj.textContent =
+                            uygunSaatSayisi +
+                            " uygun saat bulundu.";
+
+                    } catch (error) {
+                        console.error(error);
+
+                        mesaj.textContent =
+                            "Sunucu bağlantısında hata oluştu.";
+
+                    } finally {
+                        saatButonu.disabled = false;
+                    }
+                });
+
+            // Saat secilince tarih alanini otomatik doldur.
+            saatSecimi.addEventListener(
+                "change", () => {
+
+                    if (saatSecimi.value) {
+                        tarihInput.value = saatSecimi.value;
+                    }
+                });
+        })();
+    </script>
 }
