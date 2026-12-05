@@ -98,6 +98,69 @@
                         </div>
 
                     </form>
+                    
+                    <hr class="my-4" />
+
+                    <div class="border rounded p-4 bg-light">
+
+                        <h5 class="fw-bold mb-3">
+                            Kullanıcı Hesabı Bağla
+                        </h5>
+
+                        <p class="text-muted small">
+                            Veterineri, Veteriner rolüne sahip
+                            mevcut bir kullanıcı hesabıyla eşleştirin.
+                        </p>
+
+                        @if (!string.IsNullOrEmpty(Model.KullaniciId))
+                        {
+                            <div class="alert alert-success">
+                                Bu veteriner bir kullanıcı hesabıyla
+                                eşleştirilmiş.
+                            </div>
+                        }
+                        else
+                        {
+                            <div class="alert alert-warning">
+                                Henüz bir kullanıcı hesabı bağlanmamış.
+                            </div>
+                        }
+
+                        <form asp-controller="Veterinerler"
+                              asp-action="HesapBagla"
+                              asp-route-id="@Model.Id"
+                              method="post"
+                              asp-antiforgery="true">
+
+                            <div class="mb-3">
+                                <label for="veterinerEmail"
+                                       class="form-label">
+                                    Kullanıcı E-posta Adresi
+                                </label>
+
+                                <input type="email"
+                                       id="veterinerEmail"
+                                       name="email"
+                                       class="form-control"
+                                       placeholder="veteriner@example.com"
+                                       maxlength="256"
+                                       required />
+
+                                <div class="form-text">
+                                    Kullanıcı önceden kayıt olmuş ve
+                                    Veteriner rolüne atanmış olmalıdır.
+                                </div>
+                            </div>
+
+                            <button type="submit"
+                                    class="btn btn-primary">
+                                Hesabı Veterinere Bağla
+                            </button>
+
+                        </form>
+
+                    </div>
+
 
                 </div>
             </div>

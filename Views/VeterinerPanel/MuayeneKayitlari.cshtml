@@ -1,0 +1,129 @@
+﻿@model IEnumerable<VeterinerKlinigi.Models.MuayeneKaydi>
+
+@{
+    ViewData["Title"] = "Muayene Kayıtlarım";
+}
+
+<div class="container mt-4">
+    
+    @if (TempData["BasariMesaji"] != null)
+    {
+        <div class="alert alert-success">
+            @TempData["BasariMesaji"]
+        </div>
+    }
+
+
+    <div class="d-flex justify-content-between align-items-center mb-4">
+        <div>
+            <h2 class="fw-bold">Muayene Kayıtlarım</h2>
+
+            <p class="text-muted">
+                Veteriner: @ViewBag.VeterinerAdi
+            </p>
+        </div>
+
+        
+        <div class="d-flex gap-2">
+
+            <a asp-controller="VeterinerPanel"
+               asp-action="MuayeneOlustur"
+               class="btn btn-primary">
+                + Yeni Muayene Kaydı
+            </a>
+
+            <a asp-controller="VeterinerPanel"
+               asp-action="Index"
+               class="btn btn-outline-secondary">
+                Randevularıma Dön
+            </a>
+
+        </div>
+
+    </div>
+
+    <div class="card shadow-sm border-0 mb-4">
+        <div class="card-body">
+
+            <h5>Muayene Özeti</h5>
+
+            <h3 class="text-primary mt-3">
+                @Model.Count()
+            </h3>
+
+            <p class="text-muted mb-0">
+                Toplam Muayene Kaydı
+            </p>
+
+        </div>
+    </div>
+
+    @if (!Model.Any())
+    {
+        <div class="alert alert-info">
+            Henüz size ait muayene kaydı bulunmuyor.
+        </div>
+    }
+    else
+    {
+        @foreach (var kayit in Model)
+        {
+            <div class="card shadow-sm border-0 mb-3">
+
+                <div class="card-header bg-white py-3">
+                    <div class="d-flex justify-content-between">
+                        <h5 class="mb-0">
+                            @kayit.Randevu.EvcilHayvan.Ad
+                        </h5>
+
+                        
+                        <div class="d-flex align-items-center gap-2">
+
+                            <span class="badge bg-primary">
+                                Muayene #@kayit.Id
+                            </span>
+
+                            <a asp-controller="VeterinerPanel"
+                               asp-action="MuayeneDuzenle"
+                               asp-route-id="@kayit.Id"
+                               class="btn btn-warning btn-sm">
+                                Düzenle
+                            </a>
+
+                        </div>
+
+                    </div>
+                </div>
+
+                <div class="card-body">
+
+                    <p>
+                        <strong>Randevu Tarihi:</strong>
+                        @kayit.Randevu.RandevuTarihi.ToString("dd.MM.yyyy HH:mm")
+                    </p>
+
+                    <p>
+                        <strong>Kayıt Tarihi:</strong>
+                        @kayit.KayitTarihi.ToString("dd.MM.yyyy")
+                    </p>
+
+                    <hr />
+
+                    <h6 class="fw-bold">Bulgular</h6>
+                    <p class="text-break" style="white-space: pre-wrap;">@kayit.Bulgular</p>
+
+                    <h6 class="fw-bold">Teşhis</h6>
+                    <p class="text-break" style="white-space: pre-wrap;">@(kayit.Teshis ?? "Belirtilmemiş")</p>
+
+                    <h6 class="fw-bold">Tedavi</h6>
+                    <p class="text-break" style="white-space: pre-wrap;">@(kayit.Tedavi ?? "Belirtilmemiş")</p>
+
+                    <h6 class="fw-bold">Hekim Notu</h6>
+                    <p class="text-break" style="white-space: pre-wrap;">@(kayit.HekimNotu ?? "Not bulunmuyor")</p>
+
+                </div>
+            </div>
+        }
+    }
+
+</div>

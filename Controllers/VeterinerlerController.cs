@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
 using VeterinerKlinigi.Models;
-
+using Microsoft.AspNetCore.Identity;
 namespace VeterinerKlinigi.Controllers
 {
     [Authorize(Roles = "Admin")]
@@ -180,6 +180,90 @@ namespace VeterinerKlinigi.Controllers
                 "Veteriner basariyla silindi.";
 
             return RedirectToAction(nameof(Index));
+        }
+
+        [HttpPost]
+        [ValidateAntiForgeryToken]
+        public async Task<IActionResult> HesapBagla(
+            int id,
+            string? email,
+            [FromServices] UserManager<IdentityUser> userManager)
+        {
+            // 1. Veteriner kaydini bul
+            var veteriner = await _context.Veterinerler
+                .FirstOrDefaultAsync(v => v.Id == id);
+
+            if (veteriner == null)
+                return NotFound();
+
+            if (!veteriner.AktifMi)
+            {
+                TempData["HataMesaji"] =
+                    "Pasif veteriner hesabı bağlanamaz.";
+
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            // 2. E-posta kontrolu
+            email = email?.Trim();
+
+            if (string.IsNullOrWhiteSpace(email) ||
+                email.Length > 256)
+            {
+                TempData["HataMesaji"] =
+                    "Geçerli bir e-posta adresi giriniz.";
+
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            // 3. Identity kullanicisini bul
+            var kullanici = await userManager
+                .FindByEmailAsync(email);
+
+            if (kullanici == null ||
+                !await userManager.IsInRoleAsync(
+                    kullanici, "Veteriner"))
+            {
+                TempData["HataMesaji"] =
+                    "Bu e-posta adresinde Veteriner rolüne " +
+                    "sahip bir kullanıcı bulunamadı.";
+
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            // 4. Baska bir hesap zaten bagli mi?
+            if (!string.IsNullOrEmpty(veteriner.KullaniciId) &&
+                veteriner.KullaniciId != kullanici.Id)
+            {
+                TempData["HataMesaji"] =
+                    "Bu veteriner zaten başka bir kullanıcıya bağlı.";
+
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            // 5. Kullanici baska veterinere bagli mi?
+            bool baskaVeterinereBagli = await _context.Veterinerler
+                .AnyAsync(v =>
+                    v.Id != id &&
+                    v.KullaniciId == kullanici.Id);
+
+            if (baskaVeterinereBagli)
+            {
+                TempData["HataMesaji"] =
+                    "Bu kullanıcı başka bir veterinerle eşleştirilmiş.";
+
+                return RedirectToAction(nameof(Edit), new { id });
+            }
+
+            // 6. Hesabi eslestir
+            veteriner.KullaniciId = kullanici.Id;
+
+            await _context.SaveChangesAsync();
+
+            TempData["BasariMesaji"] =
+                "Veteriner hesabı başarıyla eşleştirildi.";
+
+            return RedirectToAction(nameof(Edit), new { id });
         }
 
     }

@@ -1,0 +1,134 @@
+﻿
+@model VeterinerKlinigi.Models.MuayeneKaydi
+
+@{
+    ViewData["Title"] = "Muayene Kaydı Düzenle";
+}
+
+<div class="container py-4">
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+
+            <div class="d-flex justify-content-between align-items-center mb-4">
+                <h2 class="fw-bold mb-0">
+                    Muayene Kaydı Düzenle
+                </h2>
+
+                <a asp-controller="VeterinerPanel"
+                   asp-action="MuayeneKayitlari"
+                   class="btn btn-outline-secondary">
+                    Geri Dön
+                </a>
+            </div>
+
+            @if (TempData["HataMesaji"] != null)
+            {
+                <div class="alert alert-danger">
+                    @TempData["HataMesaji"]
+                </div>
+            }
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-header bg-warning p-3">
+                    <h5 class="mb-0">
+                        Muayene #@Model.Id
+                    </h5>
+                </div>
+
+                <div class="card-body p-4">
+
+                    <div class="alert alert-info">
+                        <strong>Evcil Hayvan:</strong>
+                        @Model.Randevu.EvcilHayvan.Ad
+
+                        <hr />
+
+                        <strong>Randevu Tarihi:</strong>
+                        @Model.Randevu.RandevuTarihi.ToString("dd.MM.yyyy HH:mm")
+                    </div>
+
+                    <form asp-controller="VeterinerPanel"
+                          asp-action="MuayeneDuzenle"
+                          asp-route-id="@Model.Id"
+                          method="post"
+                          asp-antiforgery="true">
+
+                        <div class="mb-3">
+                            <label for="bulgular"
+                                   class="form-label fw-bold">
+                                Bulgular *
+                            </label>
+
+                            <textarea id="bulgular"
+                                      name="bulgular"
+                                      class="form-control"
+                                      rows="4"
+                                      maxlength="2000"
+                                      required>@Model.Bulgular</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="teshis"
+                                   class="form-label fw-bold">
+                                Teşhis
+                            </label>
+
+                            <textarea id="teshis"
+                                      name="teshis"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="1000">@Model.Teshis</textarea>
+                        </div>
+
+                        <div class="mb-3">
+                            <label for="tedavi"
+                                   class="form-label fw-bold">
+                                Tedavi
+                            </label>
+
+                            <textarea id="tedavi"
+                                      name="tedavi"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="2000">@Model.Tedavi</textarea>
+                        </div>
+
+                        <div class="mb-4">
+                            <label for="hekimNotu"
+                                   class="form-label fw-bold">
+                                Hekim Notu
+                            </label>
+
+                            <textarea id="hekimNotu"
+                                      name="hekimNotu"
+                                      class="form-control"
+                                      rows="3"
+                                      maxlength="2000">@Model.HekimNotu</textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-warning">
+                                Değişiklikleri Kaydet
+                            </button>
+
+                            <a asp-controller="VeterinerPanel"
+                               asp-action="MuayeneKayitlari"
+                               class="btn btn-outline-secondary">
+                                İptal
+                            </a>
+
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>

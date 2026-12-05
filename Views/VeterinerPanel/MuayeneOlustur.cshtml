@@ -1,0 +1,179 @@
+﻿@using VeterinerKlinigi.Models
+
+@{
+    ViewData["Title"] = "Yeni Muayene Kaydı";
+
+    var randevular =
+        ViewBag.Randevular as List<Randevu>
+        ?? new List<Randevu>();
+}
+
+<div class="container py-4">
+
+    <div class="row justify-content-center">
+        <div class="col-lg-8">
+
+            <div class="d-flex justify-content-between
+                align-items-center mb-4">
+
+                <h2 class="fw-bold mb-0">
+                    Yeni Muayene Kaydı
+                </h2>
+
+                <a asp-controller="VeterinerPanel"
+                   asp-action="MuayeneKayitlari"
+                   class="btn btn-outline-secondary">
+                    Geri Dön
+                </a>
+            </div>
+
+            @if (TempData["HataMesaji"] != null)
+            {
+                <div class="alert alert-danger">
+                    @TempData["HataMesaji"]
+                </div>
+            }
+
+            @if (TempData["BasariMesaji"] != null)
+            {
+                <div class="alert alert-success">
+                    @TempData["BasariMesaji"]
+                </div>
+            }
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-header bg-primary text-white p-3">
+                    <h5 class="mb-0">Muayene Bilgileri</h5>
+                </div>
+
+                <div class="card-body p-4">
+
+                    @if (!randevular.Any())
+                    {
+                        <div class="alert alert-info mb-0">
+                            Muayene kaydı oluşturabileceğiniz
+                            tamamlanmış bir randevu bulunmuyor.
+                        </div>
+                    }
+                    else
+                    {
+                        <form asp-controller="VeterinerPanel"
+                              asp-action="MuayeneOlustur"
+                              method="post"
+                              asp-antiforgery="true">
+
+                            <div class="mb-4">
+                                <label for="randevuId"
+                                       class="form-label fw-bold">
+                                    Tamamlanmış Randevu
+                                </label>
+
+                                <select id="randevuId"
+                                        name="randevuId"
+                                        class="form-select"
+                                        required>
+
+                                    <option value="">
+                                        Randevu seçiniz
+                                    </option>
+
+                                    @foreach (var randevu in randevular)
+                                    {
+                                        <option value="@randevu.Id">
+                                            #@randevu.Id -
+                                            @randevu.EvcilHayvan?.Ad -
+                                            @randevu.RandevuTarihi.ToString("dd.MM.yyyy HH:mm")
+                                        </option>
+                                    }
+                                </select>
+
+                                <div class="form-text">
+                                    Yalnızca size ait, tamamlanmış
+                                    ve daha önce muayene kaydı
+                                    oluşturulmamış randevular listelenir.
+                                </div>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="bulgular"
+                                       class="form-label fw-bold">
+                                    Bulgular *
+                                </label>
+
+                                <textarea id="bulgular"
+                                          name="bulgular"
+                                          class="form-control"
+                                          rows="4"
+                                          maxlength="2000"
+                                          required
+                                          placeholder="Muayenede tespit edilen bulguları yazınız."></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="teshis"
+                                       class="form-label fw-bold">
+                                    Teşhis
+                                </label>
+
+                                <textarea id="teshis"
+                                          name="teshis"
+                                          class="form-control"
+                                          rows="3"
+                                          maxlength="1000"
+                                          placeholder="Varsa teşhisi yazınız."></textarea>
+                            </div>
+
+                            <div class="mb-3">
+                                <label for="tedavi"
+                                       class="form-label fw-bold">
+                                    Tedavi
+                                </label>
+
+                                <textarea id="tedavi"
+                                          name="tedavi"
+                                          class="form-control"
+                                          rows="3"
+                                          maxlength="2000"
+                                          placeholder="Uygulanan tedaviyi yazınız."></textarea>
+                            </div>
+
+                            <div class="mb-4">
+                                <label for="hekimNotu"
+                                       class="form-label fw-bold">
+                                    Hekim Notu
+                                </label>
+
+                                <textarea id="hekimNotu"
+                                          name="hekimNotu"
+                                          class="form-control"
+                                          rows="3"
+                                          maxlength="2000"
+                                          placeholder="Ek açıklamalar ve öneriler."></textarea>
+                            </div>
+
+                            <div class="d-flex gap-2">
+
+                                <button type="submit"
+                                        class="btn btn-primary">
+                                    Muayene Kaydını Oluştur
+                                </button>
+
+                                <a asp-controller="VeterinerPanel"
+                                   asp-action="MuayeneKayitlari"
+                                   class="btn btn-outline-secondary">
+                                    İptal
+                                </a>
+
+                            </div>
+
+                        </form>
+                    }
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
