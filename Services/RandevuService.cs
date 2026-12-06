@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
 using VeterinerKlinigi.Models;
 using VeterinerKlinigi.Models.DTOs;
+using System.Security.Claims;
 
 namespace VeterinerKlinigi.Services
 {
@@ -185,10 +186,56 @@ namespace VeterinerKlinigi.Services
                 .ToList();
         }
 
+
         public async Task<(int? RandevuId, string? Hata)>
             RandevuOlusturAsync(
                 RandevuOlusturDto model,
                 string kullaniciId)
+        {
+            // Normal kullanici: hayvan sahipligi zorunlu.
+            return await RandevuOlusturTemelAsync(
+                model,
+                kullaniciId,
+                adminMi: false);
+        }
+
+        public async Task<(int? RandevuId, string? Hata)>
+            RandevuOlusturAdminAsync(
+                RandevuOlusturDto model,
+                ClaimsPrincipal kullanici)
+        {
+            // Admin yetkisini sunucudaki dogrulanmis
+            // kullanici kimliginden kontrol et.
+            if (kullanici.Identity?.IsAuthenticated != true ||
+                !kullanici.IsInRole("Admin"))
+            {
+                return (null, "Yönetici yetkisi gerekli.");
+            }
+
+            string? kullaniciId = kullanici
+                .FindFirst(ClaimTypes.NameIdentifier)?.Value;
+
+            if (string.IsNullOrWhiteSpace(kullaniciId))
+            {
+                return (null, "Kullanıcı oturumu bulunamadı.");
+            }
+
+            // Admin: farkli kullanicilarin hayvanlari
+            // icin de randevu olusturabilir.
+            return await RandevuOlusturTemelAsync(
+                model,
+                kullaniciId,
+                adminMi: true);
+        }
+
+
+
+
+        private async Task<(int? RandevuId, string? Hata)>
+    RandevuOlusturTemelAsync(
+        RandevuOlusturDto model,
+        string kullaniciId,
+        bool adminMi)
         {
             // 1. Kullanici kontrolu
             if (string.IsNullOrWhiteSpace(kullaniciId))
@@ -205,13 +252,12 @@ namespace VeterinerKlinigi.Services
             if (model.RandevuTarihi <= DateTime.Now)
                 return (null, "Randevu tarihi gelecekte olmalıdır.");
 
-            // 3. Hayvan sahipligi kontrolu
             bool hayvanSahibiMi = await _db.EvcilHayvanlar
                 .AsNoTracking()
                 .AnyAsync(h =>
                     h.Id == model.EvcilHayvanId &&
-                    h.SahipId == kullaniciId &&
-                    h.AktifMi);
+                    h.AktifMi &&
+                    (adminMi || h.SahipId == kullaniciId));
 
             if (!hayvanSahibiMi)
             {
@@ -280,6 +326,7 @@ namespace VeterinerKlinigi.Services
                 return (null,
                     "Bu saatte veterinerin veya hayvanın başka randevusu var.");
             }
+
 
             // 9. Randevuyu olustur
             var randevu = new Randevu

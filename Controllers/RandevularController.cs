@@ -6,6 +6,7 @@ using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
 using VeterinerKlinigi.Models;
 using VeterinerKlinigi.Services;
+using VeterinerKlinigi.Models.DTOs;
 namespace VeterinerKlinigi.Controllers
 {
     [Authorize(Roles = "Admin")]
@@ -74,110 +75,45 @@ namespace VeterinerKlinigi.Controllers
             });
         }
 
+
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
             RandevuOlusturModel model)
         {
-            if (model.RandevuTarihi <= DateTime.Now)
-            {
-                ModelState.AddModelError(
-                    nameof(model.RandevuTarihi),
-                    "Randevu tarihi gelecekte olmalıdır.");
-            }
-
-            bool hayvanVar = await _db.EvcilHayvanlar
-                .AnyAsync(h =>
-                    h.Id == model.EvcilHayvanId && h.AktifMi);
-
-            bool veterinerVar = await _db.Veterinerler
-                .AnyAsync(v =>
-                    v.Id == model.VeterinerId && v.AktifMi);
-
-            var hizmet = await _db.Hizmetler
-                .FirstOrDefaultAsync(h =>
-                    h.Id == model.HizmetId && h.AktifMi);
-
-            if (!hayvanVar)
-                ModelState.AddModelError(
-                    nameof(model.EvcilHayvanId),
-                    "Geçerli bir hayvan seçiniz.");
-
-            if (!veterinerVar)
-                ModelState.AddModelError(
-                    nameof(model.VeterinerId),
-                    "Geçerli bir veteriner seçiniz.");
-
-            if (hizmet == null)
-                ModelState.AddModelError(
-                    nameof(model.HizmetId),
-                    "Geçerli bir hizmet seçiniz.");
-
-            if (hizmet != null && veterinerVar && hayvanVar)
-            {
-                bool yetkili = await _db.VeterinerHizmetler
-                    .AnyAsync(vh =>
-                        vh.VeterinerId == model.VeterinerId &&
-                        vh.HizmetId == model.HizmetId);
-
-                if (!yetkili)
-                {
-                    ModelState.AddModelError(
-                        nameof(model.HizmetId),
-                        "Bu hizmet seçilen veterinere atanmamış.");
-                }
-
-                bool uygunSaat = await _randevuService
-                    .CalismaSaatineUyuyorMuAsync(
-                        model.VeterinerId,
-                        model.HizmetId,
-                        model.RandevuTarihi);
-
-                if (!uygunSaat)
-                {
-                    ModelState.AddModelError(
-                        nameof(model.RandevuTarihi),
-                        "Randevu veterinerin çalışma saatlerine uymuyor.");
-                }
-
-                bool cakismaVar = await _randevuService
-                    .CakismaVarMiAsync(
-                        model.VeterinerId,
-                        model.EvcilHayvanId,
-                        model.RandevuTarihi,
-                        hizmet.SureDakika);
-
-                if (cakismaVar)
-                {
-                    ModelState.AddModelError(
-                        nameof(model.RandevuTarihi),
-                        "Bu saatte veterinerin veya hayvanın başka randevusu var.");
-                }
-
-            }
-
+            // 1. Form dogrulama
             if (!ModelState.IsValid)
             {
                 await SecenekleriYukle();
                 return View(model);
             }
 
-            var yeniRandevu = new Randevu
+            // 2. MVC modelini ortak servis DTO'suna donustur
+            var dto = new RandevuOlusturDto
             {
                 EvcilHayvanId = model.EvcilHayvanId,
                 VeterinerId = model.VeterinerId,
                 HizmetId = model.HizmetId,
                 RandevuTarihi = model.RandevuTarihi,
-                SureDakika = hizmet!.SureDakika,
-                Ucret = hizmet.Ucret,
-                Aciklama = model.Aciklama,
-                Durum = RandevuDurumu.Bekliyor,
-                OlusturulmaTarihi = DateTime.UtcNow
+                Aciklama = model.Aciklama
             };
 
-            _db.Randevular.Add(yeniRandevu);
-            await _db.SaveChangesAsync();
+            // 3. Admin yetkisini koruyarak ortak servisi kullan
+            var (randevuId, hata) = await _randevuService
+                .RandevuOlusturAdminAsync(dto, User);
 
+            // 4. Islem basarisizsa hatayi formda goster
+            if (!randevuId.HasValue)
+            {
+                ModelState.AddModelError(
+                    string.Empty,
+                    hata ?? "Randevu oluşturulamadı.");
+
+                await SecenekleriYukle();
+                return View(model);
+            }
+
+            // 5. Basarili islem
             TempData["BasariMesaji"] =
                 "Randevu başarıyla oluşturuldu.";
 
