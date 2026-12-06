@@ -106,11 +106,12 @@
                             <td>@m.Bulgular</td>
                             <td>@m.Teshis</td>
                             <td>@m.Tedavi</td>
+
                             <td>
-                                @m.KayitTarihi.ToLocalTime()
-                                    .ToString("dd.MM.yyyy HH:mm")
+                                @(m.KayitTarihi.ToLocalTime().ToString("dd.MM.yyyy HH:mm"))
                             </td>
-                            
+
+
                             <td>
                                 <a asp-action="Edit"
                                    asp-route-id="@m.Id"
