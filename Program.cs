@@ -63,6 +63,18 @@ builder.Services.AddMcpServer()
 
 var app = builder.Build();
 
+var turkce = new CultureInfo("tr-TR");
+
+var yerellestirmeAyarlari = new RequestLocalizationOptions
+{
+    DefaultRequestCulture = new RequestCulture(turkce),
+    SupportedCultures = new[] { turkce },
+    SupportedUICultures = new[] { turkce }
+};
+
+app.UseRequestLocalization(yerellestirmeAyarlari);
+
+
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
 {
