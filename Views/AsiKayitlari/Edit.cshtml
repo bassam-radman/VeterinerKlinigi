@@ -1,0 +1,131 @@
+﻿@model VeterinerKlinigi.Models.AsiKaydi
+
+@{
+    ViewData["Title"] = "Aşı Kaydı Düzenle";
+}
+
+<div class="container py-5">
+
+    <div class="row justify-content-center">
+        <div class="col-md-8 col-lg-7">
+
+            <div class="card shadow-sm border-0">
+
+                <div class="card-header bg-warning p-4">
+                    <h3 class="mb-0">Aşı Kaydı Düzenle</h3>
+                    <p class="mb-0 mt-2">
+                        Mevcut aşı bilgilerini güncelleyin.
+                    </p>
+                </div>
+
+                <div class="card-body p-4">
+
+                    @if (TempData["HataMesaji"] != null)
+                    {
+                        <div class="alert alert-danger">
+                            @TempData["HataMesaji"]
+                        </div>
+                    }
+
+                    <div class="alert alert-info">
+                        <strong>Evcil Hayvan:</strong>
+                        @Model.EvcilHayvan?.Ad
+
+                        <hr />
+
+                        <strong>Aşı Kaydı No:</strong>
+                        @Model.Id
+                    </div>
+
+                    <form asp-controller="AsiKayitlari"
+                          asp-action="Edit"
+                          asp-route-id="@Model.Id"
+                          method="post"
+                          asp-antiforgery="true">
+
+                        <div class="mb-3">
+                            <label asp-for="AsiAdi"
+                                   class="form-label fw-bold">
+                                Aşı Adı *
+                            </label>
+
+                            <input asp-for="AsiAdi"
+                                   class="form-control"
+                                   maxlength="100"
+                                   required />
+
+                            <span asp-validation-for="AsiAdi"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="YapilmaTarihi"
+                                   class="form-label fw-bold">
+                                Aşı Yapılma Tarihi *
+                            </label>
+
+                            <input asp-for="YapilmaTarihi"
+                                   asp-format="{0:yyyy-MM-dd}"
+                                   type="date"
+                                   class="form-control"
+                                   required />
+
+                            <span asp-validation-for="YapilmaTarihi"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-3">
+                            <label asp-for="SonrakiDozTarihi"
+                                   class="form-label fw-bold">
+                                Sonraki Doz Tarihi
+                            </label>
+
+                            <input asp-for="SonrakiDozTarihi"
+                                   asp-format="{0:yyyy-MM-dd}"
+                                   type="date"
+                                   class="form-control" />
+
+                            <span asp-validation-for="SonrakiDozTarihi"
+                                  class="text-danger"></span>
+                        </div>
+
+                        <div class="mb-4">
+                            <label asp-for="Aciklama"
+                                   class="form-label fw-bold">
+                                Açıklama
+                            </label>
+
+                            <textarea asp-for="Aciklama"
+                                      class="form-control"
+                                      rows="4"
+                                      maxlength="500"></textarea>
+                        </div>
+
+                        <div class="d-flex gap-2">
+
+                            <button type="submit"
+                                    class="btn btn-warning">
+                                Değişiklikleri Kaydet
+                            </button>
+
+                            <a asp-controller="AsiKayitlari"
+                               asp-action="Index"
+                               class="btn btn-outline-secondary">
+                                İptal
+                            </a>
+
+                        </div>
+
+                    </form>
+
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+</div>
+
+@section Scripts {
+    <partial name="_ValidationScriptsPartial" />
+}

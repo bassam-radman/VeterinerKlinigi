@@ -94,6 +94,8 @@
                         <th>Yapılma Tarihi</th>
                         <th>Sonraki Doz</th>
                         <th>Durum</th>
+                        <th>Açıklama</th>
+                        <th>İşlemler</th>
                     </tr>
                 </thead>
 
@@ -131,6 +133,46 @@
                                     </span>
                                 }
                             </td>
+                            <td>
+                                @if (string.IsNullOrWhiteSpace(a.Aciklama))
+                                {
+                                    <span class="text-muted">—</span>
+                                }
+                                else
+                                {
+                                    <span class="text-break">
+                                        @a.Aciklama
+                                    </span>
+                                }
+                            </td>
+
+                            <td>
+                                <div class="d-flex gap-2">
+
+                                    <a asp-controller="AsiKayitlari"
+                                       asp-action="Edit"
+                                       asp-route-id="@a.Id"
+                                       class="btn btn-warning btn-sm">
+                                        Düzenle
+                                    </a>
+
+                                    <form asp-controller="AsiKayitlari"
+                                          asp-action="Delete"
+                                          asp-route-id="@a.Id"
+                                          method="post"
+                                          asp-antiforgery="true"
+                                          onsubmit="return confirm('Bu aşı kaydını kalıcı olarak silmek istediğinize emin misiniz?');">
+
+                                        <button type="submit"
+                                                class="btn btn-danger btn-sm">
+                                            Sil
+                                        </button>
+
+                                    </form>
+
+                                </div>
+                            </td>
+
                         </tr>
                     }
                 </tbody>
