@@ -48,6 +48,85 @@ namespace VeterinerKlinigi.Services
                 bitis <= m.BitisSaati);
         }
 
+        public async Task<bool> GelecekRandevularKorunuyorMuAsync(
+            int veterinerId,
+            DayOfWeek gun,
+            int degisenSaatId,
+            VeterinerMusaitlik? yeniSaat)
+        {
+            // Degistirilen kayit haricindeki aktif saatleri getir.
+            var mevcutSaatler = await _db.VeterinerMusaitlikler
+                .AsNoTracking()
+                .Where(m =>
+                    m.VeterinerId == veterinerId &&
+                    m.Gun == gun &&
+                    m.AktifMi &&
+                    m.Id != degisenSaatId)
+                .Select(m => new
+                {
+                    m.BaslangicSaati,
+                    m.BitisSaati
+                })
+                .ToListAsync();
+
+            var araliklar = mevcutSaatler
+                .Select(m => (
+                    Baslangic: m.BaslangicSaati,
+                    Bitis: m.BitisSaati))
+                .ToList();
+
+            // Duzenlemede yeni saat bu veteriner ve gun icinse ekle.
+            if (yeniSaat != null &&
+                yeniSaat.AktifMi &&
+                yeniSaat.VeterinerId == veterinerId &&
+                yeniSaat.Gun == gun)
+            {
+                araliklar.Add((
+                    yeniSaat.BaslangicSaati,
+                    yeniSaat.BitisSaati));
+            }
+
+            // Gelecekteki gecerli randevulari getir.
+            var randevular = await _db.Randevular
+                .AsNoTracking()
+                .Where(r =>
+                    r.VeterinerId == veterinerId &&
+                    r.RandevuTarihi >= DateTime.Now &&
+                    r.Durum != RandevuDurumu.IptalEdildi &&
+                    r.Durum != RandevuDurumu.Reddedildi)
+                .Select(r => new
+                {
+                    r.RandevuTarihi,
+                    r.SureDakika
+                })
+                .ToListAsync();
+
+            // Her randevu bir aktif calisma araligina sigmali.
+            foreach (var randevu in randevular)
+            {
+                if (randevu.RandevuTarihi.DayOfWeek != gun)
+                    continue;
+
+                if (randevu.SureDakika <= 0)
+                    return false;
+
+                var baslangic = randevu.RandevuTarihi.TimeOfDay;
+
+                var bitis = baslangic.Add(
+                    TimeSpan.FromMinutes(randevu.SureDakika));
+
+                bool saatUygun = araliklar.Any(a =>
+                    baslangic >= a.Baslangic &&
+                    bitis <= a.Bitis);
+
+                if (!saatUygun)
+                    return false;
+            }
+
+            return true;
+        }
+
+
         // Veteriner veya hayvan icin cakisan
         // baska bir randevu olup olmadigini kontrol eder.
 

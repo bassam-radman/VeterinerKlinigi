@@ -1,10 +1,11 @@
 ﻿
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Rendering;
 using Microsoft.EntityFrameworkCore;
 using VeterinerKlinigi.Data;
-using Microsoft.AspNetCore.Mvc.Rendering;
 using VeterinerKlinigi.Models;
+using VeterinerKlinigi.Services;
 
 namespace VeterinerKlinigi.Controllers
 {
@@ -12,14 +13,17 @@ namespace VeterinerKlinigi.Controllers
     public class VeterinerMusaitliklerController : Controller
     {
         private readonly ApplicationDbContext _context;
+        private readonly RandevuService _randevuService;
 
         public VeterinerMusaitliklerController(
-            ApplicationDbContext context)
+            ApplicationDbContext context,
+            RandevuService randevuService)
         {
             _context = context;
+            _randevuService = randevuService;
         }
 
-        // Veterinerlerin calisma saatlerini listele
+        // Calisma saatlerini listele
         [HttpGet]
         public async Task<IActionResult> Index()
         {
@@ -34,7 +38,7 @@ namespace VeterinerKlinigi.Controllers
             return View(musaitlikler);
         }
 
-        // Yeni calisma saati ekleme formunu goster
+        // Yeni calisma saati formu
         [HttpGet]
         public async Task<IActionResult> Create()
         {
@@ -45,10 +49,7 @@ namespace VeterinerKlinigi.Controllers
                 .ToListAsync();
 
             ViewBag.Veterinerler = new SelectList(
-                veterinerler,
-                "Id",
-                "AdSoyad"
-            );
+                veterinerler, "Id", "AdSoyad");
 
             var model = new VeterinerMusaitlik
             {
@@ -61,17 +62,16 @@ namespace VeterinerKlinigi.Controllers
             return View(model);
         }
 
-        // Calisma saatini veritabanina kaydet
+        // Yeni calisma saati kaydet
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Create(
             [Bind("VeterinerId,Gun,BaslangicSaati,BitisSaati,AktifMi")]
             VeterinerMusaitlik model)
         {
-            // Formdan gelmeyen navigation property
-            ModelState.Remove(nameof(VeterinerMusaitlik.Veteriner));
+            ModelState.Remove(
+                nameof(VeterinerMusaitlik.Veteriner));
 
-            // Gecerli gun kontrolu
             if (!Enum.IsDefined(typeof(DayOfWeek), model.Gun))
             {
                 ModelState.AddModelError(
@@ -79,7 +79,6 @@ namespace VeterinerKlinigi.Controllers
                     "Gecerli bir gun seciniz.");
             }
 
-            // Saat kontrolu
             if (model.BaslangicSaati < TimeSpan.Zero ||
                 model.BitisSaati > TimeSpan.FromHours(24) ||
                 model.BitisSaati <= model.BaslangicSaati)
@@ -89,9 +88,10 @@ namespace VeterinerKlinigi.Controllers
                     "Bitis saati baslangictan sonra olmalidir.");
             }
 
-            // Veteriner kontrolu
             bool veterinerVar = await _context.Veterinerler
-                .AnyAsync(v => v.Id == model.VeterinerId && v.AktifMi);
+                .AnyAsync(v =>
+                    v.Id == model.VeterinerId &&
+                    v.AktifMi);
 
             if (!veterinerVar)
             {
@@ -100,7 +100,7 @@ namespace VeterinerKlinigi.Controllers
                     "Aktif bir veteriner seciniz.");
             }
 
-            // Calisma saatlerinin cakisma kontrolu
+            // Cakisma kontrolu
             if (ModelState.IsValid && model.AktifMi)
             {
                 var mevcutSaatler = await _context
@@ -124,7 +124,6 @@ namespace VeterinerKlinigi.Controllers
                 }
             }
 
-            // Hata varsa formu tekrar goster
             if (!ModelState.IsValid)
             {
                 var veterinerler = await _context.Veterinerler
@@ -142,7 +141,6 @@ namespace VeterinerKlinigi.Controllers
                 return View(model);
             }
 
-            // Veritabanina kaydet
             _context.VeterinerMusaitlikler.Add(model);
 
             await _context.SaveChangesAsync();
@@ -153,7 +151,7 @@ namespace VeterinerKlinigi.Controllers
             return RedirectToAction(nameof(Index));
         }
 
-        // Calisma saati duzenleme formunu goster
+        // GET Edit: Yalnizca formu acar
         [HttpGet]
         public async Task<IActionResult> Edit(int id)
         {
@@ -162,14 +160,13 @@ namespace VeterinerKlinigi.Controllers
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (kayit == null)
-            {
                 return NotFound();
-            }
 
             var veterinerler = await _context.Veterinerler
                 .AsNoTracking()
-                .Where(v => v.AktifMi ||
-                            v.Id == kayit.VeterinerId)
+                .Where(v =>
+                    v.AktifMi ||
+                    v.Id == kayit.VeterinerId)
                 .OrderBy(v => v.AdSoyad)
                 .ToListAsync();
 
@@ -182,7 +179,7 @@ namespace VeterinerKlinigi.Controllers
             return View(kayit);
         }
 
-        // Calisma saati degisikliklerini kaydet
+        // POST Edit: Degisiklikleri kaydeder
         [HttpPost]
         [ValidateAntiForgeryToken]
         public async Task<IActionResult> Edit(
@@ -191,9 +188,7 @@ namespace VeterinerKlinigi.Controllers
             VeterinerMusaitlik model)
         {
             if (id != model.Id)
-            {
                 return BadRequest();
-            }
 
             ModelState.Remove(
                 nameof(VeterinerMusaitlik.Veteriner));
@@ -205,7 +200,6 @@ namespace VeterinerKlinigi.Controllers
                     "Gecerli bir gun seciniz.");
             }
 
-            // Saatlerin gecerli oldugunu kontrol et
             if (model.BaslangicSaati < TimeSpan.Zero ||
                 model.BitisSaati > TimeSpan.FromHours(24) ||
                 model.BitisSaati <= model.BaslangicSaati)
@@ -215,10 +209,10 @@ namespace VeterinerKlinigi.Controllers
                     "Bitis saati baslangictan sonra olmalidir.");
             }
 
-            // Veteriner kontrolu
             bool veterinerVar = await _context.Veterinerler
-                .AnyAsync(v => v.Id == model.VeterinerId &&
-                               v.AktifMi);
+                .AnyAsync(v =>
+                    v.Id == model.VeterinerId &&
+                    v.AktifMi);
 
             if (!veterinerVar)
             {
@@ -227,7 +221,7 @@ namespace VeterinerKlinigi.Controllers
                     "Aktif bir veteriner seciniz.");
             }
 
-            // Diger kayitlarla saat cakismasi
+            // Diger saatlerle cakisma kontrolu
             if (ModelState.IsValid && model.AktifMi)
             {
                 var digerKayitlar = await _context
@@ -256,8 +250,9 @@ namespace VeterinerKlinigi.Controllers
             {
                 var veterinerler = await _context.Veterinerler
                     .AsNoTracking()
-                    .Where(v => v.AktifMi ||
-                                v.Id == model.VeterinerId)
+                    .Where(v =>
+                        v.AktifMi ||
+                        v.Id == model.VeterinerId)
                     .OrderBy(v => v.AdSoyad)
                     .ToListAsync();
 
@@ -274,8 +269,23 @@ namespace VeterinerKlinigi.Controllers
                 .FindAsync(id);
 
             if (kayit == null)
-            {
                 return NotFound();
+
+            // Gelecekteki randevulari koru
+            bool randevularKorunuyor =
+                await _randevuService.GelecekRandevularKorunuyorMuAsync(
+                    kayit.VeterinerId,
+                    kayit.Gun,
+                    kayit.Id,
+                    model);
+
+            if (!randevularKorunuyor)
+            {
+                TempData["HataMesaji"] =
+                    "Bu çalışma saati değişikliği mevcut " +
+                    "gelecek randevuları çalışma saatleri dışında bırakıyor.";
+
+                return RedirectToAction(nameof(Index));
             }
 
             kayit.VeterinerId = model.VeterinerId;
@@ -291,7 +301,8 @@ namespace VeterinerKlinigi.Controllers
 
             return RedirectToAction(nameof(Index));
         }
-        // Calisma saati silme onay sayfasini goster
+
+        // Silme onay sayfasi
         [HttpGet]
         public async Task<IActionResult> Delete(int id)
         {
@@ -301,14 +312,12 @@ namespace VeterinerKlinigi.Controllers
                 .FirstOrDefaultAsync(m => m.Id == id);
 
             if (kayit == null)
-            {
                 return NotFound();
-            }
 
             return View(kayit);
         }
 
-        // Calisma saatini veritabanindan sil
+        // Calisma saati silme islemi
         [HttpPost]
         [ActionName("Delete")]
         [ValidateAntiForgeryToken]
@@ -318,8 +327,23 @@ namespace VeterinerKlinigi.Controllers
                 .FindAsync(id);
 
             if (kayit == null)
-            {
                 return NotFound();
+
+            // Silme sonrasi randevulari kontrol et
+            bool randevularKorunuyor =
+                await _randevuService.GelecekRandevularKorunuyorMuAsync(
+                    kayit.VeterinerId,
+                    kayit.Gun,
+                    kayit.Id,
+                    null);
+
+            if (!randevularKorunuyor)
+            {
+                TempData["HataMesaji"] =
+                    "Bu çalışma saati silinemez. " +
+                    "Gelecekteki randevular bu çalışma saatine bağlı.";
+
+                return RedirectToAction(nameof(Index));
             }
 
             _context.VeterinerMusaitlikler.Remove(kayit);
@@ -331,7 +355,5 @@ namespace VeterinerKlinigi.Controllers
 
             return RedirectToAction(nameof(Index));
         }
-
-
     }
 }

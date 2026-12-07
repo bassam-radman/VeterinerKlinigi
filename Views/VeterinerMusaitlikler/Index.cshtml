@@ -1,4 +1,4 @@
-﻿@model IEnumerable<VeterinerKlinigi.Models.VeterinerMusaitlik>
+@model IEnumerable<VeterinerKlinigi.Models.VeterinerMusaitlik>
 
 @{
     ViewData["Title"] = "Veteriner Çalışma Saatleri";
@@ -53,6 +53,24 @@
              role="alert">
 
             @TempData["BasariMesaji"]
+
+            <button type="button"
+                    class="btn-close"
+                    data-bs-dismiss="alert"
+                    aria-label="Kapat">
+            </button>
+        </div>
+    }
+   @if (TempData["HataMesaji"] != null)
+    {
+        <div class="alert alert-danger alert-dismissible fade show"
+             role="alert">
+
+            <strong>İşlem gerçekleştirilemedi!</strong>
+
+            <div class="mt-1">
+                @TempData["HataMesaji"]
+            </div>
 
             <button type="button"
                     class="btn-close"
